@@ -1,0 +1,363 @@
+openapi: 3.0.3
+info:
+  title: Unit of Measurement API
+  description: Master data API for managing Units of Measurement
+  version: 1.0.0
+servers:
+  - url: http://localhost:5000
+    description: Local development server
+  - url: http://localhost:8080
+    description: Docker container server
+
+security:
+  - oauth2:
+      - uom.read
+      - uom.write
+
+paths:
+  /api/uom:
+    get:
+      summary: Get all units of measurement
+      operationId: getUoms
+      tags:
+        - UoM
+      security:
+        - oauth2:
+            - uom.read
+      parameters:
+        - name: isActive
+          in: query
+          description: Filter by active status
+          required: false
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Successfully retrieved units of measurement
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UnitOfMeasurement'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+    post:
+      summary: Create a new unit of measurement
+      operationId: createUom
+      tags:
+        - UoM
+      security:
+        - oauth2:
+            - uom.write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUnitOfMeasurementRequest'
+      responses:
+        '201':
+          description: Unit of measurement created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnitOfMeasurement'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Conflict - Code already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/uom/{id}:
+    get:
+      summary: Get a unit of measurement by ID
+      operationId: getUomById
+      tags:
+        - UoM
+      security:
+        - oauth2:
+            - uom.read
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: UUID of the unit of measurement
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Successfully retrieved unit of measurement
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnitOfMeasurement'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+    put:
+      summary: Update a unit of measurement
+      operationId: updateUom
+      tags:
+        - UoM
+      security:
+        - oauth2:
+            - uom.write
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: UUID of the unit of measurement
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUnitOfMeasurementRequest'
+      responses:
+        '200':
+          description: Unit of measurement updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnitOfMeasurement'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Conflict - Code already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+    delete:
+      summary: Delete a unit of measurement
+      operationId: deleteUom
+      tags:
+        - UoM
+      security:
+        - oauth2:
+            - uom.write
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: UUID of the unit of measurement
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Unit of measurement deleted successfully
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /health:
+    get:
+      summary: Health check endpoint
+      operationId: healthCheck
+      tags:
+        - Health
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: Healthy
+                  timestamp:
+                    type: string
+                    format: date-time
+
+components:
+  securitySchemes:
+    oauth2:
+      type: oauth2
+      flows:
+        authorizationCode:
+          authorizationUrl: http://localhost:9090/realms/uom-realm/protocol/openid-connect/auth
+          tokenUrl: http://localhost:9090/realms/uom-realm/protocol/openid-connect/token
+          scopes:
+            uom.read: Read access to units of measurement
+            uom.write: Write access to units of measurement
+        clientCredentials:
+          tokenUrl: http://localhost:9090/realms/uom-realm/protocol/openid-connect/token
+          scopes:
+            uom.read: Read access to units of measurement
+            uom.write: Write access to units of measurement
+
+  schemas:
+    UnitOfMeasurement:
+      type: object
+      required:
+        - id
+        - code
+        - name
+        - isActive
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Unique identifier
+          example: 550e8400-e29b-41d4-a716-446655440000
+        code:
+          type: string
+          maxLength: 50
+          description: Unique code for the unit (e.g., MT, KG)
+          example: MT
+        name:
+          type: string
+          maxLength: 200
+          description: Display name of the unit
+          example: Metric Ton
+        isActive:
+          type: boolean
+          description: Whether the unit is active
+          example: true
+        createdAt:
+          type: string
+          format: date-time
+          description: Creation timestamp
+          example: 2024-01-01T00:00:00Z
+        updatedAt:
+          type: string
+          format: date-time
+          description: Last update timestamp
+          example: 2024-01-01T00:00:00Z
+
+    CreateUnitOfMeasurementRequest:
+      type: object
+      required:
+        - code
+        - name
+      properties:
+        code:
+          type: string
+          maxLength: 50
+          minLength: 1
+          pattern: '^[A-Z0-9_]+$'
+          description: Unique code for the unit (uppercase letters, numbers, underscore only)
+          example: MT
+        name:
+          type: string
+          maxLength: 200
+          minLength: 1
+          description: Display name of the unit
+          example: Metric Ton
+        isActive:
+          type: boolean
+          default: true
+          description: Whether the unit is active
+          example: true
+
+    UpdateUnitOfMeasurementRequest:
+      type: object
+      required:
+        - code
+        - name
+        - isActive
+      properties:
+        code:
+          type: string
+          maxLength: 50
+          minLength: 1
+          pattern: '^[A-Z0-9_]+$'
+          description: Unique code for the unit (uppercase letters, numbers, underscore only)
+          example: MT
+        name:
+          type: string
+          maxLength: 200
+          minLength: 1
+          description: Display name of the unit
+          example: Metric Ton
+        isActive:
+          type: boolean
+          description: Whether the unit is active
+          example: true
+
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+          description: Error message
+        details:
+          type: string
+          description: Additional error details
+
+  responses:
+    BadRequest:
+      description: Bad request - validation error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: Unauthorized - authentication required
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: Forbidden - insufficient permissions
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    InternalServerError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
